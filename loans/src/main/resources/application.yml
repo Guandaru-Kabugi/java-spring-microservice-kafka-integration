@@ -1,0 +1,33 @@
+spring:
+  application:
+    name: loans
+  profiles:
+    active: dev
+  config:
+    import: optional:configserver:http://localhost:8181/
+server:
+  port: 8081
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, refresh
+  health:
+    readinessstate:
+      enabled: true
+    livenessstate:
+      enabled: true
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      customerService:
+        registerHealthIndicator: true
+        permitted-number-of-calls-in-half-open-state: 2
+        slidingWindowSize: 5
+        failureRateThreshold: 50
+        waitDurationInOpenState: 2s

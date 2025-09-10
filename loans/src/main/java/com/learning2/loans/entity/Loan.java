@@ -1,0 +1,27 @@
+package com.learning2.loans.entity;
+
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import lombok.*;
+
+@AllArgsConstructor
+@NoArgsConstructor
+@Entity
+@Getter
+@Setter
+@ToString
+public class Loan {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private long loanId;
+    private String mobileNumber;
+    private String loanNumber;
+    private String loanType;
+    private int totalLoan;
+    private int amountPaid;
+    private int outstandingLoan;
+
+}

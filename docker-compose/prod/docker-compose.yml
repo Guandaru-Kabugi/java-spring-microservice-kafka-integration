@@ -1,0 +1,142 @@
+services:
+  config:
+    container_name: config-server
+    image: guandarukabugi/configserver:1.3
+    ports:
+      - "8181:8181"
+    networks:
+      - ms-network
+    healthcheck:
+      test: [ "CMD", "wget", "--spider", "http://localhost:8181/actuator/health" ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          memory: 700m
+
+  eureka:
+    container_name: eureka-server
+    image: guandarukabugi/eureka:1.4
+    ports:
+      - "8761:8761"
+    networks:
+      - ms-network
+    healthcheck:
+      test: [ "CMD", "wget", "--spider", "http://localhost:8761/actuator/health" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  gateway:
+    container_name: gateway-server
+    image: guandarukabugi/gateway:1.1
+    ports:
+      - "9000:9000"
+    networks:
+      - ms-network
+    healthcheck:
+      test: [ "CMD", "wget", "--spider", "http://localhost:9000/actuator/health" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka
+      SPRING_CONFIG_IMPORT: configserver:http://config:8181/
+    depends_on:
+      accounts:
+        condition: service_healthy
+      loans:
+        condition: service_healthy
+      eureka:
+        condition: service_healthy
+  mysql:
+    container_name: mysql
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: accounts_prod_db
+      MYSQL_USER: async
+      MYSQL_PASSWORD: Alex.,g4376.
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uasync", "-pAlex.,g4376."]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - ms-network
+  accounts:
+    image: guandarukabugi/accounts:1.5
+    container_name: accounts-ms
+    environment:
+      SPRING_APPLICATION_NAME: accounts
+      SPRING_CONFIG_IMPORT: configserver:http://config:8181/
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/accounts_prod_db
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka
+    ports:
+      - "8080:8080"
+    deploy:
+      resources:
+        limits:
+          memory: 700m
+    healthcheck:
+      test: [ "CMD", "wget", "--spider", "http://localhost:8080/actuator/health" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka:
+        condition: service_healthy
+      config:
+        condition: service_healthy
+    networks:
+      - ms-network
+
+  loans:
+    image: guandarukabugi/loans:1.6
+    container_name: loans-ms
+    environment:
+      SPRING_APPLICATION_NAME: loans
+      SPRING_CONFIG_IMPORT: configserver:http://config:8181/
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/accounts_prod_db
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka
+    ports:
+      - "8081:8081"
+    deploy:
+      resources:
+        limits:
+          memory: 700m
+    healthcheck:
+      test: [ "CMD", "wget", "--spider", "http://localhost:8081/actuator/health" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    depends_on:
+      mysql:
+        condition: service_healthy
+      accounts:
+        condition: service_started
+      eureka:
+        condition: service_healthy
+      config:
+        condition: service_healthy
+    networks:
+      - ms-network
+
+volumes:
+  mysql_data:
+
+networks:
+  ms-network:
+    driver: bridge
